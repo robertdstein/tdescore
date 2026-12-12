@@ -12,6 +12,7 @@ import pandas as pd
 import sfdmap
 from astropy.coordinates import SkyCoord
 
+from tdescore.download.sfd import download_sfd_maps
 from tdescore.paths import sfd_path
 
 logger = logging.getLogger(__name__)
@@ -59,12 +60,12 @@ def get_extinction_correction(
     try:
         ebv = m.ebv(coordinates)
     except OSError as exc:
-        if exc.filename is not None and not Path(exc.filename).exists():
-            raise FileNotFoundError(
-                f"Could not find the sfd dust maps in {sfd_path}. "
-                f"You can download them by running 'python -m tdescore.download.sfd'."
-            ) from exc
-        raise
+        if exc.filename is None or Path(exc.filename).exists():
+            raise
+
+        logger.info(f"Could not find the sfd dust maps in {sfd_path}")
+        download_sfd_maps()
+        ebv = m.ebv(coordinates)
 
     if wavelengths is None:
         wavelengths = [4770.0, 6231.0]
