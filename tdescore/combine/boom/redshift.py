@@ -6,6 +6,28 @@ import numpy as np
 import pandas as pd
 from blastwave import Source
 
+# Maximum separation for a crossmatch to count, projected and angular
+MAX_MATCH_DIST_KPC = 2.0
+MAX_MATCH_DIST_ARCSEC = 2.0
+
+
+def is_within_max_dist(match: pd.Series) -> bool:
+    """
+    Check whether a crossmatch is close enough to the source to count.
+
+    The projected distance is used where the match has one, and is negative
+    where the catalogue could not compute it.
+
+    :param match: Series of a crossmatch
+    :return: Whether the match is within the maximum separation
+    """
+    dist_kpc = match.get("distance_kpc", np.nan)
+
+    if dist_kpc > 0.0:
+        return bool(dist_kpc < MAX_MATCH_DIST_KPC)
+
+    return bool(match.get("distance_arcsec", np.nan) < MAX_MATCH_DIST_ARCSEC)
+
 
 def get_nearest_match(source: Source, catalogue: str) -> pd.Series:
     """
@@ -14,6 +36,7 @@ def get_nearest_match(source: Source, catalogue: str) -> pd.Series:
     :param source: Source object containing crossmatch data
     :param catalogue: Name of the BOOM catalogue
     :return: Series of the nearest match, empty if the source has no match
+        within the maximum separation
     """
     matches = (source.crossmatches or {}).get(catalogue, [])
 
@@ -26,7 +49,12 @@ def get_nearest_match(source: Source, catalogue: str) -> pd.Series:
         .reset_index(drop=True)
         .iloc[0]
     )
-    return match.replace({None: np.nan})
+    match = match.replace({None: np.nan})
+
+    if not is_within_max_dist(match):
+        return pd.Series(dtype=object)
+
+    return match
 
 
 def parse_ned_redshift(source: Source) -> dict | None:
