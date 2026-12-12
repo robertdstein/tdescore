@@ -16,6 +16,9 @@ MIN_MATCH_DIST_ARCSEC = 1.0
 # Redshift below which a match is not a galaxy at a cosmological distance
 MIN_GALAXY_REDSHIFT = 0.001
 
+# Maximum uncertainty for a photometric redshift to count
+MAX_PHOTZ_STD = 0.05
+
 
 def is_within_max_dist(match: pd.Series, redshift: float) -> bool:
     """
@@ -138,11 +141,46 @@ def parse_lsdr10_spec_redshift(source: Source) -> dict | None:
     }
 
 
+def parse_lsdr10_phot_redshift(source: Source) -> dict | None:
+    """
+    Get the photometric redshift of the nearest Legacy Survey DR10 crossmatch.
+
+    The catalogue uses -99. where there is no measurement, and a redshift is
+    only taken where it is constrained to better than the maximum uncertainty.
+
+    :param source: Source object containing crossmatch data
+    :return: Dictionary of redshift values, or None if there is no measurement
+    """
+    match = get_nearest_match(source, "LSDR10")
+    z_phot = match.get("z_phot_median", np.nan)
+    z_std = match.get("z_phot_std", np.nan)
+
+    if not z_phot > 0.0 or not 0.0 < z_std < MAX_PHOTZ_STD:
+        return None
+
+    if not is_within_max_dist(match, z_phot):
+        return None
+
+    res = {
+        "zphot": z_phot,
+        "zorigin": "LSDR10_photz",
+        "z_dist_arcsec": match["distance_arcsec"],
+    }
+
+    z_llim = match.get("z_phot_l95", np.nan)
+
+    if z_llim > 0.0:
+        res["zllim"] = z_llim
+
+    return res
+
+
 # Catalogues in order of preference, stopping at the first spectroscopic redshift
 all_parse_fs = [
     parse_ned_redshift,
     parse_desi_redshift,
     parse_lsdr10_spec_redshift,
+    parse_lsdr10_phot_redshift,
 ]
 
 
