@@ -77,3 +77,7 @@ summary_ranking_file = data_dir.joinpath("ranking_data.csv")
 summary_alert_file = data_dir.joinpath("alert_data.csv")
 
 sfd_path = data_dir.joinpath("sfdmap/sfddata-master")
+sfd_download_message = (
+    f"Could not find the sfd dust maps in {sfd_path}. "
+    f"You can download them by running 'python -m tdescore.download.sfd'."
+)

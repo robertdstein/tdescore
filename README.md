@@ -28,8 +28,8 @@ python -m tdescore.download.sfd
 ```
 
 This will unpack the maps from https://github.com/kbarbary/sfddata to the directory
-expected by tdescore (`$TDESCORE_DATA/sfdmap/sfddata-master`).
-Maps which are already present are not redownloaded, unless you pass `--overwrite`.
+expected by tdescore (`$TDESCORE_DATA/sfdmap/sfddata-master`),
+and does nothing if the maps are already there.
 
 See also the instructions at
 https://github.com/AmpelAstro/sfdmap2

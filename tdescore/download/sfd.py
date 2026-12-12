@@ -3,7 +3,6 @@ Module to download the Schlegel, Finkbeiner and Davis (1998) dust maps,
 as required by sfdmap (see https://github.com/kbarbary/sfddata)
 """
 
-import argparse
 import logging
 import shutil
 import tarfile
@@ -35,27 +34,25 @@ class SfdDownloadError(Exception):
     """
 
 
-def sfd_files_present(directory: Path = sfd_path) -> bool:
+def sfd_files_present() -> bool:
     """
     Check whether the sfd dust maps are already available
 
-    :param directory: directory which should contain the maps
     :return: boolean whether all required files are present
     """
-    return all((directory / x).exists() for x in REQUIRED_FILES)
+    return all((sfd_path / x).exists() for x in REQUIRED_FILES)
 
 
-def download_archive(output_path: Path, url: str = SFD_URL):
+def download_archive(output_path: Path):
     """
     Download the sfd map archive to a given path
 
     :param output_path: path to save the archive to
-    :param url: url of the archive
     :return: None
     """
-    logger.info(f"Downloading sfd maps from {url}")
+    logger.info(f"Downloading sfd maps from {SFD_URL}")
 
-    with requests.get(url, stream=True, timeout=120) as response:
+    with requests.get(SFD_URL, stream=True, timeout=120) as response:
         response.raise_for_status()
 
         total = int(response.headers.get("content-length", 0))
@@ -100,21 +97,19 @@ def extract_archive(archive_path: Path, output_dir: Path) -> Path:
     return extracted
 
 
-def download_sfd_maps(directory: Path = sfd_path, overwrite: bool = False):
+def download_sfd_maps():
     """
     Download the sfd dust maps, and unpack them to the expected directory
 
-    :param directory: directory in which the maps should end up
-    :param overwrite: boolean whether to redownload maps which are already present
     :return: None
     """
-    if sfd_files_present(directory) and not overwrite:
-        logger.info(f"sfd maps already present in {directory}, skipping download")
+    if sfd_files_present():
+        logger.info(f"sfd maps already present in {sfd_path}, nothing to download")
         return
 
-    directory.parent.mkdir(parents=True, exist_ok=True)
+    sfd_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(dir=directory.parent) as temp_dir:
+    with tempfile.TemporaryDirectory(dir=sfd_path.parent) as temp_dir:
         temp_path = Path(temp_dir)
 
         archive_path = temp_path / "sfddata.tar.gz"
@@ -124,40 +119,15 @@ def download_sfd_maps(directory: Path = sfd_path, overwrite: bool = False):
         extract_dir.mkdir()
         extracted = extract_archive(archive_path, extract_dir)
 
-        if directory.exists():
-            logger.info(f"Removing existing directory {directory}")
-            shutil.rmtree(directory)
+        if sfd_path.exists():
+            logger.info(f"Removing existing directory {sfd_path}")
+            shutil.rmtree(sfd_path)
 
-        shutil.move(str(extracted), str(directory))
+        shutil.move(str(extracted), str(sfd_path))
 
-    logger.info(f"Saved sfd maps to {directory}")
-
-
-def main():
-    """
-    Download the sfd dust maps from the command line
-
-    :return: None
-    """
-    logging.basicConfig(level=logging.INFO)
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "-d",
-        "--directory",
-        type=Path,
-        default=sfd_path,
-        help="Directory in which to save the sfd maps",
-    )
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="Redownload the maps, even if they are already present",
-    )
-    args = parser.parse_args()
-
-    download_sfd_maps(directory=args.directory, overwrite=args.overwrite)
+    logger.info(f"Saved sfd maps to {sfd_path}")
 
 
 if __name__ == "__main__":
-    main()
+    logging.basicConfig(level=logging.INFO)
+    download_sfd_maps()

@@ -11,7 +11,7 @@ import pandas as pd
 import sfdmap
 from astropy.coordinates import SkyCoord
 
-from tdescore.paths import sfd_path
+from tdescore.paths import sfd_download_message, sfd_path
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,12 @@ def get_extinction_correction(
     See ... citation
     """
     coordinates = SkyCoord(ra_deg, dec_deg, frame="icrs", unit="degree")
-    ebv = m.ebv(coordinates)
+
+    try:
+        ebv = m.ebv(coordinates)
+    except FileNotFoundError as exc:
+        logger.error(sfd_download_message)
+        raise FileNotFoundError(sfd_download_message) from exc
 
     if wavelengths is None:
         wavelengths = [4770.0, 6231.0]
