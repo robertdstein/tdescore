@@ -1,5 +1,5 @@
 """
-Combine BOOM crossmatches from Gaia
+Combine BOOM crossmatches for redshifts
 """
 
 import numpy as np
@@ -7,14 +7,147 @@ import pandas as pd
 from blastwave import Source
 
 
+def get_nearest_match(source: Source, catalogue: str) -> pd.Series:
+    """
+    Get the nearest crossmatch of a source in a given catalogue
+
+    :param source: Source object containing crossmatch data
+    :param catalogue: Name of the BOOM catalogue
+    :return: Series of the nearest match, empty if the source has no match
+    """
+    matches = (source.crossmatches or {}).get(catalogue, [])
+
+    if len(matches) == 0:
+        return pd.Series(dtype=object)
+
+    match = (
+        pd.DataFrame(matches)
+        .sort_values(by="distance_arcsec")
+        .reset_index(drop=True)
+        .iloc[0]
+    )
+    return match.replace({None: np.nan})
+
+
+def parse_ned_redshift(source: Source) -> dict | None:
+    """
+    Get the redshift of the nearest NED crossmatch
+
+    :param source: Source object containing crossmatch data
+    :return: Dictionary of redshift values, or None if there is no match
+    """
+    match = get_nearest_match(source, "NED")
+
+    if match.empty:
+        return None
+
+    z_tech = match["z_tech"].lower()
+
+    res = {
+        "zphot": match["z"],
+        "zorigin": f"NED_{z_tech}",
+        "z_dist_arcsec": match["distance_arcsec"],
+    }
+
+    if z_tech == "phot":
+        res["zorigin"] = "NED_photz"
+    elif z_tech == "spec":
+        res["zspec"] = match["z"]
+        res["zllim"] = match["z"]
+        res["zorigin"] = "NED_specz"
+
+    return res
+
+
+def parse_desi_redshift(source: Source) -> dict | None:
+    """
+    Get the spectroscopic redshift of the nearest DESI DR1 crossmatch
+
+    :param source: Source object containing crossmatch data
+    :return: Dictionary of redshift values, or None if there is no match
+    """
+    match = get_nearest_match(source, "DESI_DR1")
+
+    if match.empty:
+        return None
+
+    return {
+        "zspec": match["z"],
+        "zphot": match["z"],
+        "zllim": match["z"] - 2.0 * match["zerr"],
+        "zorigin": "DESI_DR1_specz",
+        "z_dist_arcsec": match["distance_arcsec"],
+    }
+
+
+def parse_lsdr10_spec_redshift(source: Source) -> dict | None:
+    """
+    Get the spectroscopic redshift of the nearest Legacy Survey DR10 crossmatch.
+
+    The catalogue uses -99. where there is no measurement.
+
+    :param source: Source object containing crossmatch data
+    :return: Dictionary of redshift values, or None if there is no measurement
+    """
+    match = get_nearest_match(source, "LSDR10")
+    z_spec = match.get("z_spec", np.nan)
+
+    if not z_spec > 0.0:
+        return None
+
+    return {
+        "zspec": z_spec,
+        "zphot": z_spec,
+        "zllim": z_spec,
+        "zorigin": "LSDR10_specz",
+        "z_dist_arcsec": match["distance_arcsec"],
+    }
+
+
+def parse_lsdr10_phot_redshift(source: Source) -> dict | None:
+    """
+    Get the photometric redshift of the nearest Legacy Survey DR10 crossmatch.
+
+    The catalogue uses -99. where there is no measurement.
+
+    :param source: Source object containing crossmatch data
+    :return: Dictionary of redshift values, or None if there is no measurement
+    """
+    match = get_nearest_match(source, "LSDR10")
+    z_phot = match.get("z_phot_median", np.nan)
+
+    if not z_phot > 0.0:
+        return None
+
+    res = {
+        "zphot": z_phot,
+        "zorigin": "LSDR10_photz",
+        "z_dist_arcsec": match["distance_arcsec"],
+    }
+
+    z_llim = match.get("z_phot_l95", np.nan)
+    if z_llim > 0.0:
+        res["zllim"] = z_llim
+
+    return res
+
+
+# Catalogues in order of preference, stopping at the first spectroscopic redshift
+all_parse_fs = [
+    parse_ned_redshift,
+    parse_desi_redshift,
+    parse_lsdr10_spec_redshift,
+    parse_lsdr10_phot_redshift,
+]
+
+
 def parse_redshift_crossmatch(source: Source) -> dict:
     """
-    Parse Gaia crossmatch data from a Source object.
+    Parse redshift crossmatch data from a Source object.
 
-    :param source: Source object containing Gaia crossmatch data
-    :return: Source object with parsed Gaia crossmatch data
+    :param source: Source object containing crossmatch data
+    :return: Dictionary with parsed redshift data
     """
-
     match_dict = {
         "zspec": np.nan,
         "zphot": np.nan,
@@ -23,64 +156,13 @@ def parse_redshift_crossmatch(source: Source) -> dict:
         "z_dist_arcsec": np.nan,
     }
 
-    if source.crossmatches is not None:
-        if "NED" in source.crossmatches:
-            if len(source.crossmatches["NED"]) > 0:
+    for parse_f in all_parse_fs:
+        if not pd.isnull(match_dict["zspec"]):
+            break
 
-                match = (
-                    pd.DataFrame(source.crossmatches["NED"])
-                    .sort_values(by="distance_arcsec")
-                    .reset_index(drop=True)
-                    .iloc[0]
-                )
-                match = match.replace({None: np.nan})
+        res = parse_f(source)
 
-                if match["z_tech"].lower() == "phot":
-                    match_dict["zphot"] = match["z"]
-                    match_dict["zorigin"] = "NED_photz"
-                    match_dict["z_dist_arcsec"] = match["distance_arcsec"]
-                elif match["z_tech"].lower() == "spec":
-                    match_dict["zspec"] = match["z"]
-                    match_dict["zphot"] = match["z"]
-                    match_dict["zllim"] = match["z"]
-                    match_dict["zorigin"] = "NED_specz"
-                    match_dict["z_dist_arcsec"] = match["distance_arcsec"]
-                else:
-                    match_dict["zphot"] = match["z"]
-                    match_dict["zorigin"] = f"NED_{match['z_tech'].lower()}"
-                    match_dict["z_dist_arcsec"] = match["distance_arcsec"]
-
-        if pd.isnull(match_dict["zspec"]) and "DESI_DR1" in source.crossmatches:
-            if len(source.crossmatches["DESI_DR1"]) > 0:
-
-                match = (
-                    pd.DataFrame(source.crossmatches["DESI_DR1"])
-                    .sort_values(by="distance_arcsec")
-                    .reset_index(drop=True)
-                    .iloc[0]
-                )
-                match = match.replace({None: np.nan})
-
-                match_dict["zspec"] = match["z"]
-                match_dict["zphot"] = match["z"]
-                match_dict["zllim"] = match["z"] - 2.0 * match["zerr"]
-                match_dict["zorigin"] = "DESI_DR1_specz"
-                match_dict["z_dist_arcsec"] = match["distance_arcsec"]
-
-        if pd.isnull(match_dict["zspec"]) and "LS_DR10_PHOTOZ" in source.crossmatches:
-            if len(source.crossmatches["LS_DR10_PHOTOZ"]) > 0:
-                match = (
-                    pd.DataFrame(source.crossmatches["LS_DR10_PHOTOZ"])
-                    .sort_values(by="distance_arcsec")
-                    .reset_index(drop=True)
-                    .iloc[0]
-                )
-                match = match.replace({None: np.nan})
-
-                if match["z_phot"] > -0.0:
-                    match_dict["zphot"] = match["z_phot"]
-                    match_dict["zllim"] = match["z_phot"] - 2.0 * match["z_phot_err"]
-                    match_dict["zorigin"] = "LS_DR10_photz"
-                    match_dict["z_dist_arcsec"] = match["distance_arcsec"]
+        if res is not None:
+            match_dict.update(res)
 
     return match_dict
