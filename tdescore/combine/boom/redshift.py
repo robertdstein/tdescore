@@ -148,7 +148,7 @@ def parse_lsdr10_spec_redshift(source: Source) -> dict | None:
     match = get_nearest_match(source, "LSDR10")
     redshift = get_lsdr10_value(match, "z_spec")
 
-    if not redshift > 0.0 or not is_within_max_dist(match, redshift):
+    if pd.isnull(redshift) or not is_within_max_dist(match, redshift):
         return None
 
     return {
@@ -164,8 +164,8 @@ def parse_lsdr10_phot_redshift(source: Source) -> dict | None:
     """
     Get the photometric redshift of the nearest Legacy Survey DR10 crossmatch.
 
-    A redshift is only taken where it is constrained to better than the
-    maximum uncertainty.
+    A redshift is only taken where it is positive and constrained to better
+    than the maximum uncertainty.
 
     :param source: Source object containing crossmatch data
     :return: Dictionary of redshift values, or None if there is no measurement
