@@ -9,6 +9,7 @@ from tqdm import tqdm
 from tdescore.combine.boom.catwise import parse_catwise_crossmatch
 from tdescore.combine.boom.gaia import parse_gaia_crossmatch
 from tdescore.combine.boom.milliquas import parse_milliquas_crossmatch
+from tdescore.combine.boom.ps1 import parse_ps1_crossmatch
 from tdescore.combine.boom.redshift import parse_redshift_crossmatch
 from tdescore.combine.boom.vsx import parse_vsx_crossmatch
 
@@ -16,6 +17,7 @@ all_parse_fs = [
     parse_catwise_crossmatch,
     parse_gaia_crossmatch,
     parse_milliquas_crossmatch,
+    parse_ps1_crossmatch,
     parse_vsx_crossmatch,
     parse_redshift_crossmatch,
 ]
