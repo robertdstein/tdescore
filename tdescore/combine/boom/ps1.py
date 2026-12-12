@@ -51,6 +51,77 @@ def get_colour_keys() -> list[tuple[str, str, str]]:
     ]
 
 
+def get_ps1_match(source: Source) -> pd.Series:
+    """
+    Get the nearest Pan-STARRS1 crossmatch of a source
+
+    :param source: Source object containing PS1 crossmatch data
+    :return: Series of the nearest PS1 match, empty if the source has no match
+    """
+    if source.crossmatches is None:
+        return pd.Series(dtype=object)
+
+    matches = source.crossmatches.get("PS1_DR2", [])
+
+    if len(matches) == 0:
+        return pd.Series(dtype=object)
+
+    match = (
+        pd.DataFrame(matches)
+        .sort_values(by="distance_arcsec")
+        .reset_index(drop=True)
+        .iloc[0]
+    )
+    return match.replace({None: np.nan})
+
+
+def parse_ps1_magnitudes(match: pd.Series) -> dict:
+    """
+    Extract the PS1 mean PSF magnitudes of a match, and the resulting colours
+
+    :param match: Series of a PS1 match
+    :return: Dictionary of magnitudes, magnitude errors and colours
+    """
+    res = {}
+
+    for filter_name in PS1_FILTERS:
+        for suffix in ["", "Err"]:
+            key = f"{filter_name}{PS1_BASE_KEY}{suffix}"
+            value = match.get(key, np.nan)
+            res[key] = np.nan if value == NULL_MAG else value
+
+    for filter_1, filter_2, colour_key in get_colour_keys():
+        res[colour_key] = (
+            res[f"{filter_1}{PS1_BASE_KEY}"] - res[f"{filter_2}{PS1_BASE_KEY}"]
+        )
+
+    return res
+
+
+def parse_ps1_strm(match: pd.Series) -> dict:
+    """
+    Extract the PS1-STRM classification and photometric redshift of a match
+
+    :param match: Series of a PS1 match
+    :return: Dictionary of PS1-STRM probabilities, redshift and class
+    """
+    res = {
+        new_key: match.get(old_key, np.nan)
+        for old_key, new_key in STRM_COPY_KEYS.items()
+    }
+    res["strm_class"] = np.nan
+
+    strm_class = match.get("strm_class", np.nan)
+
+    if isinstance(strm_class, str):
+        if strm_class.upper() in STRM_CLASS_MAP:
+            res["strm_class"] = STRM_CLASS_MAP[strm_class.upper()]
+        else:
+            logger.warning(f"Unknown PS1-STRM class '{strm_class}'")
+
+    return res
+
+
 def parse_ps1_crossmatch(source: Source) -> dict:
     """
     Parse Pan-STARRS1 crossmatch data from a Source object.
@@ -61,65 +132,17 @@ def parse_ps1_crossmatch(source: Source) -> dict:
     :param source: Source object containing PS1 crossmatch data
     :return: Dictionary with parsed PS1 crossmatch data
     """
+    match = get_ps1_match(source)
 
-    match_dict = {"ra_ps1": np.nan, "dec_ps1": np.nan, "strm_class": np.nan}
+    match_dict = {
+        "ra_ps1": match.get("ra", np.nan),
+        "dec_ps1": match.get("dec", np.nan),
+    }
 
     for key in COPY_KEYS:
-        match_dict[f"ps1_{key}"] = np.nan
+        match_dict[f"ps1_{key}"] = match.get(key, np.nan)
 
-    for filter_name in PS1_FILTERS:
-        match_dict[f"{filter_name}{PS1_BASE_KEY}"] = np.nan
-        match_dict[f"{filter_name}{PS1_BASE_KEY}Err"] = np.nan
-
-    for _, _, colour_key in get_colour_keys():
-        match_dict[colour_key] = np.nan
-
-    for new_key in STRM_COPY_KEYS.values():
-        match_dict[new_key] = np.nan
-
-    if source.crossmatches is not None:
-        if "PS1_DR2" in source.crossmatches:
-            if len(source.crossmatches["PS1_DR2"]) > 0:
-
-                match = (
-                    pd.DataFrame(source.crossmatches["PS1_DR2"])
-                    .sort_values(by="distance_arcsec")
-                    .reset_index(drop=True)
-                    .iloc[0]
-                )
-                match = match.replace({None: np.nan})
-
-                match_dict["ra_ps1"] = match["ra"]
-                match_dict["dec_ps1"] = match["dec"]
-
-                for key in COPY_KEYS:
-                    if key in match:
-                        match_dict[f"ps1_{key}"] = match[key]
-
-                for filter_name in PS1_FILTERS:
-                    for suffix in ["", "Err"]:
-                        key = f"{filter_name}{PS1_BASE_KEY}{suffix}"
-                        if key in match:
-                            value = match[key]
-                            if value == NULL_MAG:
-                                value = np.nan
-                            match_dict[key] = value
-
-                for filter_1, filter_2, colour_key in get_colour_keys():
-                    match_dict[colour_key] = (
-                        match_dict[f"{filter_1}{PS1_BASE_KEY}"]
-                        - match_dict[f"{filter_2}{PS1_BASE_KEY}"]
-                    )
-
-                for old_key, new_key in STRM_COPY_KEYS.items():
-                    if old_key in match:
-                        match_dict[new_key] = match[old_key]
-
-                strm_class = match.get("strm_class", np.nan)
-                if isinstance(strm_class, str):
-                    if strm_class.upper() in STRM_CLASS_MAP:
-                        match_dict["strm_class"] = STRM_CLASS_MAP[strm_class.upper()]
-                    else:
-                        logger.warning(f"Unknown PS1-STRM class '{strm_class}'")
+    match_dict.update(parse_ps1_magnitudes(match))
+    match_dict.update(parse_ps1_strm(match))
 
     return match_dict
