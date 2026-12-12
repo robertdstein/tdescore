@@ -25,13 +25,14 @@ def is_within_max_dist(match: pd.Series, redshift: float) -> bool:
     Check whether a crossmatch is close enough to the source to count.
 
     A galaxy is cut on its projected separation, and anything in the
-    foreground on its angular separation. The closest matches always count.
+    foreground on its angular separation. The closest matches always count,
+    and an empty match is never within the maximum separation.
 
     :param match: Series of a crossmatch
     :param redshift: Redshift of the match
     :return: Whether the match is within the maximum separation
     """
-    dist_arcsec = match["distance_arcsec"]
+    dist_arcsec = match.get("distance_arcsec", np.nan)
 
     if dist_arcsec < MIN_MATCH_DIST_ARCSEC:
         return True
@@ -74,14 +75,15 @@ def parse_ned_redshift(source: Source) -> dict | None:
     :return: Dictionary of redshift values, or None if there is no match
     """
     match = get_nearest_match(source, "NED")
+    redshift = match.get("z", np.nan)
 
-    if match.empty or not is_within_max_dist(match, match["z"]):
+    if pd.isnull(redshift) or not is_within_max_dist(match, redshift):
         return None
 
     z_tech = match["z_tech"].lower()
 
     res = {
-        "zphot": match["z"],
+        "zphot": redshift,
         "zorigin": f"NED_{z_tech}",
         "z_dist_arcsec": match["distance_arcsec"],
     }
@@ -89,8 +91,8 @@ def parse_ned_redshift(source: Source) -> dict | None:
     if z_tech == "phot":
         res["zorigin"] = "NED_photz"
     elif z_tech == "spec":
-        res["zspec"] = match["z"]
-        res["zllim"] = match["z"]
+        res["zspec"] = redshift
+        res["zllim"] = redshift
         res["zorigin"] = "NED_specz"
 
     return res
@@ -104,14 +106,15 @@ def parse_desi_redshift(source: Source) -> dict | None:
     :return: Dictionary of redshift values, or None if there is no match
     """
     match = get_nearest_match(source, "DESI_DR1")
+    redshift = match.get("z", np.nan)
 
-    if match.empty or not is_within_max_dist(match, match["z"]):
+    if pd.isnull(redshift) or not is_within_max_dist(match, redshift):
         return None
 
     return {
-        "zspec": match["z"],
-        "zphot": match["z"],
-        "zllim": match["z"] - 2.0 * match["zerr"],
+        "zspec": redshift,
+        "zphot": redshift,
+        "zllim": redshift - 2.0 * match["zerr"],
         "zorigin": "DESI_DR1_specz",
         "z_dist_arcsec": match["distance_arcsec"],
     }
@@ -127,15 +130,15 @@ def parse_lsdr10_spec_redshift(source: Source) -> dict | None:
     :return: Dictionary of redshift values, or None if there is no measurement
     """
     match = get_nearest_match(source, "LSDR10")
-    z_spec = match.get("z_spec", np.nan)
+    redshift = match.get("z_spec", np.nan)
 
-    if not z_spec > 0.0 or not is_within_max_dist(match, z_spec):
+    if not redshift > 0.0 or not is_within_max_dist(match, redshift):
         return None
 
     return {
-        "zspec": z_spec,
-        "zphot": z_spec,
-        "zllim": z_spec,
+        "zspec": redshift,
+        "zphot": redshift,
+        "zllim": redshift,
         "zorigin": "LSDR10_specz",
         "z_dist_arcsec": match["distance_arcsec"],
     }
@@ -152,17 +155,16 @@ def parse_lsdr10_phot_redshift(source: Source) -> dict | None:
     :return: Dictionary of redshift values, or None if there is no measurement
     """
     match = get_nearest_match(source, "LSDR10")
-    z_phot = match.get("z_phot_median", np.nan)
-    z_std = match.get("z_phot_std", np.nan)
+    redshift = match.get("z_phot_median", np.nan)
 
-    if not z_phot > 0.0 or not 0.0 < z_std < MAX_PHOTZ_STD:
+    if not redshift > 0.0 or not is_within_max_dist(match, redshift):
         return None
 
-    if not is_within_max_dist(match, z_phot):
+    if not 0.0 < match.get("z_phot_std", np.nan) < MAX_PHOTZ_STD:
         return None
 
     res = {
-        "zphot": z_phot,
+        "zphot": redshift,
         "zorigin": "LSDR10_photz",
         "z_dist_arcsec": match["distance_arcsec"],
     }
