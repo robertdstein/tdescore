@@ -15,8 +15,6 @@ from tdescore.combine.parse_fritz import parse_fritz
 from tdescore.combine.parse_full import parse_all_full
 from tdescore.combine.parse_gaia import parse_gaia
 from tdescore.combine.parse_partial import parse_all_partial
-from tdescore.combine.parse_ps1 import parse_ps1
-from tdescore.combine.parse_ps1strm import parse_ps1strm
 from tdescore.combine.parse_sdss import parse_sdss
 from tdescore.combine.parse_sncosmo import parse_sncosmo
 from tdescore.combine.parse_thermal import parse_all_thermal
@@ -33,10 +31,8 @@ all_path_fs = [
     parse_all_full,
     parse_all_partial,
     parse_gaia,
-    parse_ps1,
     parse_sdss,
     parse_wise,
-    parse_ps1strm,
     parse_catwise,
     parse_sncosmo,
 ]
