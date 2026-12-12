@@ -19,6 +19,10 @@ COPY_KEYS = ["distance_arcsec", "ps_score"]
 # The BOOM PS1_DR2 catalogue uses -999. for magnitudes with no measurement
 NULL_MAG = -999.0
 
+# A match further than this is not taken as the counterpart, in arcseconds,
+# which is the radius the crossmatches were originally searched within
+MAX_PS1_DIST_ARCSEC = 1.0
+
 STRM_COPY_KEYS = {
     "strm_prob_galaxy": "strm_prob_Galaxy",
     "strm_prob_star": "strm_prob_Star",
@@ -55,6 +59,9 @@ def get_ps1_match(source: Source) -> pd.Series:
     """
     Get the nearest Pan-STARRS1 crossmatch of a source
 
+    The cone search reaches well beyond the source, so a match further than
+    MAX_PS1_DIST_ARCSEC is not taken as its counterpart.
+
     :param source: Source object containing PS1 crossmatch data
     :return: Series of the nearest PS1 match, empty if the source has no match
     """
@@ -72,6 +79,10 @@ def get_ps1_match(source: Source) -> pd.Series:
         .reset_index(drop=True)
         .iloc[0]
     )
+
+    if not match["distance_arcsec"] < MAX_PS1_DIST_ARCSEC:
+        return pd.Series(dtype=object)
+
     return match.replace({None: np.nan})
 
 
