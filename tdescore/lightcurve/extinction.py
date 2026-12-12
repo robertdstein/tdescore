@@ -62,7 +62,7 @@ def get_extinction_correction(
 
     try:
         ebv = m.ebv(coordinates)
-    except FileNotFoundError as exc:
+    except OSError as exc:
         logger.error(sfd_download_message)
         raise FileNotFoundError(sfd_download_message) from exc
 
