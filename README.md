@@ -21,9 +21,17 @@ pip install -e tdescore
 
 ## Sfdmap
 
-You will also need to install the sfdmap2 package, and sfdmap files.
+You will also need the sfd dust maps. These can be downloaded with:
 
-See instructions at
+```commandline
+python -m tdescore.download.sfd
+```
+
+This will unpack the maps from https://github.com/kbarbary/sfddata to the directory
+expected by tdescore (`$TDESCORE_DATA/sfdmap/sfddata-master`).
+Maps which are already present are not redownloaded, unless you pass `--overwrite`.
+
+See also the instructions at
 https://github.com/AmpelAstro/sfdmap2
 
 # Usage
