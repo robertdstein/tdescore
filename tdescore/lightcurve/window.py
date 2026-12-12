@@ -169,22 +169,15 @@ def analyse_window_data(
             val = np.nanmedian(early_alert_data[key])
             new_values[f"{label}_{key}"] = val
 
-    try:
-        offset_med, med_ra, med_dec = offset_from_average_position(early_alert_data)
-        new_values[f"{label}_offset_med"] = offset_med
-        new_values[f"{label}_med_ra"] = med_ra
-        new_values[f"{label}_med_dec"] = med_dec
+    offset_med, med_ra, med_dec = offset_from_average_position(early_alert_data)
+    new_values[f"{label}_offset_med"] = offset_med
+    new_values[f"{label}_med_ra"] = med_ra
+    new_values[f"{label}_med_dec"] = med_dec
 
-    except KeyError:
-        pass
-
-    try:
-        offset_n_sigma, offset_ll, offset_ul = sigma_offset(early_alert_data)
-        new_values[f"{label}_offset_n_sigma"] = offset_n_sigma
-        new_values[f"{label}_offset_ll"] = offset_ll
-        new_values[f"{label}_offset_ul"] = offset_ul
-    except KeyError:
-        pass
+    offset_n_sigma, offset_ll, offset_ul = sigma_offset(early_alert_data)
+    new_values[f"{label}_offset_n_sigma"] = offset_n_sigma
+    new_values[f"{label}_offset_ll"] = offset_ll
+    new_values[f"{label}_offset_ul"] = offset_ul
 
     new_values[f"{label}_n_detections"] = len(early_alert_data)
 

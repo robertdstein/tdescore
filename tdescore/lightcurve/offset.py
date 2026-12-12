@@ -14,15 +14,16 @@ def offset_from_average_position(alert_df: pd.DataFrame) -> tuple[float, float, 
     :param alert_df: DataFrame of alerts
     :return: Float offset from median
     """
-    med_ra = np.nanmedian(alert_df["ra"])
-    med_dec = np.nanmedian(alert_df["dec"])
+    med_ra = alert_df["ra"].median()
+    med_dec = alert_df["dec"].median()
 
-    ps1_coords = SkyCoord(
-        ra=alert_df.iloc[0]["ra_ps1"], dec=alert_df.iloc[0]["dec_ps1"], unit="deg"
+    # May only be present for latest alert, so use nanmedian
+    host_coords = SkyCoord(
+        ra=alert_df["host_ra"].median(), dec=alert_df["host_dec"].median(), unit="deg"
     )
 
     dist = (
-        ps1_coords.separation(SkyCoord(ra=med_ra, dec=med_dec, unit="deg"))
+        host_coords.separation(SkyCoord(ra=med_ra, dec=med_dec, unit="deg"))
         .to("arcsec")
         .value
     )
@@ -41,23 +42,12 @@ def sigma_offset(alert_df: pd.DataFrame) -> tuple[float, float, float]:
     if alert_df["ra"].count() < 2:
         return np.nan, np.nan, np.nan
 
-    delta_ra = np.nanstd(alert_df["ra"])
-    delta_dec = np.nanstd(alert_df["dec"])
+    delta_ra = alert_df["ra"].std()
+    delta_dec = alert_df["dec"].std()
 
     delta_rad = np.sqrt(delta_ra**2.0 + delta_dec**2.0) * 60.0 * 60.0
 
-    med_ra = np.nanmedian(alert_df["ra"])
-    med_dec = np.nanmedian(alert_df["dec"])
-
-    ps1_coords = SkyCoord(
-        ra=alert_df.iloc[0]["ra_ps1"], dec=alert_df.iloc[0]["dec_ps1"], unit="deg"
-    )
-
-    dist = (
-        ps1_coords.separation(SkyCoord(ra=med_ra, dec=med_dec, unit="deg"))
-        .to("arcsec")
-        .value
-    )
+    dist, _, _ = offset_from_average_position(alert_df)
 
     offset_n_sigma = dist / delta_rad
 
