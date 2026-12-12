@@ -4,7 +4,7 @@ Combine BOOM crossmatches for redshifts
 
 import numpy as np
 import pandas as pd
-from blastwave import Source
+from blastwave import Source, get_projected_distance
 
 # Maximum separation for a crossmatch to count, projected and angular
 MAX_MATCH_DIST_KPC = 20.0
@@ -42,9 +42,10 @@ def is_within_max_dist(match: pd.Series, redshift: float) -> bool:
     """
     Check whether a crossmatch is close enough to the source to count.
 
-    A galaxy is cut on its projected separation, and anything in the
-    foreground on its angular separation. The closest matches always count,
-    and an empty match is never within the maximum separation.
+    A galaxy is cut on the projected separation of its angular separation at
+    its redshift, and anything in the foreground on its angular separation.
+    The closest matches always count, and an empty match is never within the
+    maximum separation.
 
     :param match: Series of a crossmatch
     :param redshift: Redshift of the match
@@ -55,9 +56,8 @@ def is_within_max_dist(match: pd.Series, redshift: float) -> bool:
     if dist_arcsec < MIN_MATCH_DIST_ARCSEC:
         return True
 
-    dist_kpc = match.get("distance_kpc", np.nan)
-
-    if redshift >= MIN_GALAXY_REDSHIFT and dist_kpc > 0.0:
+    if redshift >= MIN_GALAXY_REDSHIFT:
+        dist_kpc = get_projected_distance(redshift, dist_arcsec)
         return bool(dist_kpc < MAX_MATCH_DIST_KPC)
 
     return bool(dist_arcsec < MAX_MATCH_DIST_ARCSEC)
