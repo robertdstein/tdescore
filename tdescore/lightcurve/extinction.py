@@ -4,6 +4,7 @@ Schlegel, Finkbeiner, and Davis (1998) dust maps.
 """
 
 import logging
+from pathlib import Path
 
 import extinction
 import numpy as np
@@ -63,8 +64,10 @@ def get_extinction_correction(
     try:
         ebv = m.ebv(coordinates)
     except OSError as exc:
-        logger.error(sfd_download_message)
-        raise FileNotFoundError(sfd_download_message) from exc
+        if exc.filename is not None and not Path(exc.filename).exists():
+            logger.error(sfd_download_message)
+            raise FileNotFoundError(sfd_download_message) from exc
+        raise
 
     if wavelengths is None:
         wavelengths = [4770.0, 6231.0]
