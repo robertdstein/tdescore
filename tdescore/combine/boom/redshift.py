@@ -10,6 +10,9 @@ from blastwave import Source
 MAX_MATCH_DIST_KPC = 20.0
 MAX_MATCH_DIST_ARCSEC = 2.0
 
+# Separation within which a crossmatch always counts
+MIN_MATCH_DIST_ARCSEC = 1.0
+
 # Redshift below which a match is not a galaxy at a cosmological distance
 MIN_GALAXY_REDSHIFT = 0.001
 
@@ -19,18 +22,23 @@ def is_within_max_dist(match: pd.Series, redshift: float) -> bool:
     Check whether a crossmatch is close enough to the source to count.
 
     A galaxy is cut on its projected separation, and anything in the
-    foreground on its angular separation.
+    foreground on its angular separation. The closest matches always count.
 
     :param match: Series of a crossmatch
     :param redshift: Redshift of the match
     :return: Whether the match is within the maximum separation
     """
+    dist_arcsec = match["distance_arcsec"]
+
+    if dist_arcsec < MIN_MATCH_DIST_ARCSEC:
+        return True
+
     dist_kpc = match.get("distance_kpc", np.nan)
 
     if redshift >= MIN_GALAXY_REDSHIFT and dist_kpc > 0.0:
         return bool(dist_kpc < MAX_MATCH_DIST_KPC)
 
-    return bool(match["distance_arcsec"] < MAX_MATCH_DIST_ARCSEC)
+    return bool(dist_arcsec < MAX_MATCH_DIST_ARCSEC)
 
 
 def get_nearest_match(source: Source, catalogue: str) -> pd.Series:
