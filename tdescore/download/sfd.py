@@ -21,8 +21,6 @@ SFD_URL = "https://github.com/kbarbary/sfddata/archive/master.tar.gz"
 REQUIRED_FILES = [
     "SFD_dust_4096_ngp.fits",
     "SFD_dust_4096_sgp.fits",
-    "SFD_mask_4096_ngp.fits",
-    "SFD_mask_4096_sgp.fits",
 ]
 
 CHUNK_SIZE = 1024 * 1024
