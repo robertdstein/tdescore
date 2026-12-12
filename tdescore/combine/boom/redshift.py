@@ -104,40 +104,11 @@ def parse_lsdr10_spec_redshift(source: Source) -> dict | None:
     }
 
 
-def parse_lsdr10_phot_redshift(source: Source) -> dict | None:
-    """
-    Get the photometric redshift of the nearest Legacy Survey DR10 crossmatch.
-
-    The catalogue uses -99. where there is no measurement.
-
-    :param source: Source object containing crossmatch data
-    :return: Dictionary of redshift values, or None if there is no measurement
-    """
-    match = get_nearest_match(source, "LSDR10")
-    z_phot = match.get("z_phot_median", np.nan)
-
-    if not z_phot > 0.0:
-        return None
-
-    res = {
-        "zphot": z_phot,
-        "zorigin": "LSDR10_photz",
-        "z_dist_arcsec": match["distance_arcsec"],
-    }
-
-    z_llim = match.get("z_phot_l95", np.nan)
-    if z_llim > 0.0:
-        res["zllim"] = z_llim
-
-    return res
-
-
 # Catalogues in order of preference, stopping at the first spectroscopic redshift
 all_parse_fs = [
     parse_ned_redshift,
     parse_desi_redshift,
     parse_lsdr10_spec_redshift,
-    parse_lsdr10_phot_redshift,
 ]
 
 
