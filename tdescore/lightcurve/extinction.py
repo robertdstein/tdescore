@@ -4,6 +4,7 @@ Schlegel, Finkbeiner, and Davis (1998) dust maps.
 """
 
 import logging
+from pathlib import Path
 
 import extinction
 import numpy as np
@@ -54,7 +55,16 @@ def get_extinction_correction(
     See ... citation
     """
     coordinates = SkyCoord(ra_deg, dec_deg, frame="icrs", unit="degree")
-    ebv = m.ebv(coordinates)
+
+    try:
+        ebv = m.ebv(coordinates)
+    except OSError as exc:
+        if exc.filename is not None and not Path(exc.filename).exists():
+            raise FileNotFoundError(
+                f"Could not find the sfd dust maps in {sfd_path}. "
+                f"You can download them by running 'python -m tdescore.download.sfd'."
+            ) from exc
+        raise
 
     if wavelengths is None:
         wavelengths = [4770.0, 6231.0]
