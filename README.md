@@ -21,20 +21,7 @@ pip install -e tdescore
 
 ## Sfdmap
 
-You will also need the sfd dust maps. These are downloaded automatically the first
-time an extinction correction is calculated, and can also be downloaded in advance
-with:
-
-```commandline
-python -m tdescore.download.sfd
-```
-
-Either way, the maps are unpacked from https://github.com/kbarbary/sfddata to
-`$TDESCORE_DATA/sfdmap/sfddata-master`, and are not downloaded again if they are
-already there.
-
-See also the instructions at
-https://github.com/AmpelAstro/sfdmap2
+The sfd dust maps are downloaded automatically when they are first needed.
 
 # Usage
 
