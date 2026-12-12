@@ -18,11 +18,6 @@ logger = logging.getLogger(__name__)
 
 m = sfdmap.SFDMap(sfd_path.as_posix())
 
-sfd_download_message = (
-    f"Could not find the sfd dust maps in {sfd_path}. "
-    f"You can download them by running 'python -m tdescore.download.sfd'."
-)
-
 ztf_wavelengths = {
     "g": 4770.0,
     "r": 6231.0,
@@ -65,8 +60,10 @@ def get_extinction_correction(
         ebv = m.ebv(coordinates)
     except OSError as exc:
         if exc.filename is not None and not Path(exc.filename).exists():
-            logger.error(sfd_download_message)
-            raise FileNotFoundError(sfd_download_message) from exc
+            raise FileNotFoundError(
+                f"Could not find the sfd dust maps in {sfd_path}. "
+                f"You can download them by running 'python -m tdescore.download.sfd'."
+            ) from exc
         raise
 
     if wavelengths is None:
