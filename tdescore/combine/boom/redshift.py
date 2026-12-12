@@ -19,6 +19,24 @@ MIN_GALAXY_REDSHIFT = 0.001
 # Maximum uncertainty for a photometric redshift to count
 MAX_PHOTZ_STD = 0.05
 
+# The BOOM LSDR10 catalogue uses -99. for redshifts with no measurement
+NULL_Z = -99.0
+
+
+def get_lsdr10_value(match: pd.Series, key: str) -> float:
+    """
+    Get a redshift value from a Legacy Survey DR10 crossmatch
+
+    The catalogue uses -99. where there is no measurement, which is replaced
+    by nan.
+
+    :param match: Series of a crossmatch
+    :param key: Name of the field to read
+    :return: Value of the field, nan where there is no measurement
+    """
+    value = match.get(key, np.nan)
+    return np.nan if value == NULL_Z else value
+
 
 def is_within_max_dist(match: pd.Series, redshift: float) -> bool:
     """
@@ -122,15 +140,13 @@ def parse_desi_redshift(source: Source) -> dict | None:
 
 def parse_lsdr10_spec_redshift(source: Source) -> dict | None:
     """
-    Get the spectroscopic redshift of the nearest Legacy Survey DR10 crossmatch.
-
-    The catalogue uses -99. where there is no measurement.
+    Get the spectroscopic redshift of the nearest Legacy Survey DR10 crossmatch
 
     :param source: Source object containing crossmatch data
     :return: Dictionary of redshift values, or None if there is no measurement
     """
     match = get_nearest_match(source, "LSDR10")
-    redshift = match.get("z_spec", np.nan)
+    redshift = get_lsdr10_value(match, "z_spec")
 
     if not redshift > 0.0 or not is_within_max_dist(match, redshift):
         return None
@@ -148,19 +164,19 @@ def parse_lsdr10_phot_redshift(source: Source) -> dict | None:
     """
     Get the photometric redshift of the nearest Legacy Survey DR10 crossmatch.
 
-    The catalogue uses -99. where there is no measurement, and a redshift is
-    only taken where it is constrained to better than the maximum uncertainty.
+    A redshift is only taken where it is constrained to better than the
+    maximum uncertainty.
 
     :param source: Source object containing crossmatch data
     :return: Dictionary of redshift values, or None if there is no measurement
     """
     match = get_nearest_match(source, "LSDR10")
-    redshift = match.get("z_phot_median", np.nan)
+    redshift = get_lsdr10_value(match, "z_phot_median")
 
     if not redshift > 0.0 or not is_within_max_dist(match, redshift):
         return None
 
-    if not 0.0 < match.get("z_phot_std", np.nan) < MAX_PHOTZ_STD:
+    if not 0.0 < get_lsdr10_value(match, "z_phot_std") < MAX_PHOTZ_STD:
         return None
 
     res = {
@@ -169,7 +185,7 @@ def parse_lsdr10_phot_redshift(source: Source) -> dict | None:
         "z_dist_arcsec": match["distance_arcsec"],
     }
 
-    z_llim = match.get("z_phot_l95", np.nan)
+    z_llim = get_lsdr10_value(match, "z_phot_l95")
 
     if z_llim > 0.0:
         res["zllim"] = z_llim
