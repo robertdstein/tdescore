@@ -11,11 +11,16 @@ import pandas as pd
 import sfdmap
 from astropy.coordinates import SkyCoord
 
-from tdescore.paths import sfd_download_message, sfd_path
+from tdescore.paths import sfd_path
 
 logger = logging.getLogger(__name__)
 
 m = sfdmap.SFDMap(sfd_path.as_posix())
+
+sfd_download_message = (
+    f"Could not find the sfd dust maps in {sfd_path}. "
+    f"You can download them by running 'python -m tdescore.download.sfd'."
+)
 
 ztf_wavelengths = {
     "g": 4770.0,
