@@ -41,10 +41,6 @@ def download_boom(
         if overwrite or not get_source_path(name).exists()
     ]
 
-    if len(names) == 0:
-        logger.info("All sources are already cached")
-        return
-
     logger.info(f"Querying BOOM for {len(names)} sources")
 
     client = ZTFClient(n_threads=BOOM_POOL_MAXSIZE)
