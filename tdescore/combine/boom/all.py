@@ -27,10 +27,13 @@ def parse_boom_single_source(name: str) -> dict:
     """
     Parse a single source from BOOM
 
+    The host and redshift are resolved from the stored crossmatches, so a
+    source cached by an earlier release is read with the current logic.
+
     :param name: Name of source
     :return: Dictionary with parsed source data
     """
-    s = Source.from_parquet(name)
+    s = Source.from_parquet(name, resolve=True)
     res = {"name": name}
 
     for key in [
